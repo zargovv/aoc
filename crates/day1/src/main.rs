@@ -1,9 +1,9 @@
 use std::{cmp::Reverse, collections::BinaryHeap};
 
-use common::{BufReadRecordsExt as _, file};
+use common::{BufReadRecordsExt as _, input_file};
 
 fn solve<T: Ord>(map: impl Fn(u16) -> T) -> anyhow::Result<u32> {
-  let input = file!()
+  let input = input_file!()
     .open()?
     .records(b'\n')
     .try_map(|l| usize::from_ascii_bytes(l.trim_ascii_end()).map_err(anyhow::Error::from));

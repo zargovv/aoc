@@ -4,13 +4,13 @@ use std::{
 };
 
 #[macro_export]
-macro_rules! file {
+macro_rules! input_file {
   () => {
-    $crate::FileMetadata {
+    $crate::InputFile {
       kind: if cfg!(test) {
-        $crate::FileKind::Sample
+        $crate::InputFileKind::Sample
       } else {
-        $crate::FileKind::Input
+        $crate::InputFileKind::Full
       },
       root: env!("CARGO_MANIFEST_DIR"),
     }
@@ -18,31 +18,31 @@ macro_rules! file {
 }
 
 #[derive(Debug, Clone, Copy)]
-pub enum FileKind {
+pub enum InputFileKind {
   Sample,
-  Input,
+  Full,
 }
 
-impl AsRef<str> for FileKind {
-  fn as_ref(&self) -> &str {
+impl InputFileKind {
+  fn filename(&self) -> &str {
     match self {
-      FileKind::Sample => "sample.txt",
-      FileKind::Input => "input.txt",
+      InputFileKind::Sample => "sample.txt",
+      InputFileKind::Full => "input.txt",
     }
   }
 }
 
-pub struct FileMetadata {
-  pub kind: FileKind,
+pub struct InputFile {
+  pub kind: InputFileKind,
   pub root: &'static str,
 }
 
-impl FileMetadata {
+impl InputFile {
   pub fn open(&self) -> io::Result<BufReader<File>> {
     Ok(BufReader::new(File::open(format!(
       "{}/{}",
       self.root,
-      self.kind.as_ref()
+      self.kind.filename()
     ))?))
   }
 }
