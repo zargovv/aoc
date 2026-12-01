@@ -1,0 +1,9 @@
+[package]
+name = "day1"
+version = "0.0.0"
+edition = "2024"
+
+[dependencies]
+anyhow.workspace = true
+common.path = "../common/"
+common-macros.path = "../common-macros/"
