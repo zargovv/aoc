@@ -1,10 +1,10 @@
 use std::{cmp::Reverse, collections::BinaryHeap};
 
-use common::{BufReadRecordsExt as _, open};
-use common_macros::file_kind;
+use common::{BufReadRecordsExt as _, file};
 
 fn solve<T: Ord>(map: impl Fn(u16) -> T) -> anyhow::Result<u32> {
-  let input = open(file_kind!())?
+  let input = file!()
+    .open()?
     .records(b'\n')
     .try_map(|l| usize::from_ascii_bytes(l.trim_ascii_end()).map_err(anyhow::Error::from));
   let mut crates = [0u16; 1000];

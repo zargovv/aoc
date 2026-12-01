@@ -13,14 +13,9 @@ name = "common"
 version = "0.0.0"
 
 [[package]]
-name = "common-macros"
-version = "0.0.0"
-
-[[package]]
 name = "day1"
 version = "0.0.0"
 dependencies = [
  "anyhow",
  "common",
- "common-macros",
 ]

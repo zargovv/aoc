@@ -1,8 +1,21 @@
 use std::{
-  borrow::Cow,
   fs::File,
   io::{self, BufRead, BufReader},
 };
+
+#[macro_export]
+macro_rules! file {
+  () => {
+    $crate::FileMetadata {
+      kind: if cfg!(test) {
+        $crate::FileKind::Sample
+      } else {
+        $crate::FileKind::Input
+      },
+      root: env!("CARGO_MANIFEST_DIR"),
+    }
+  };
+}
 
 #[derive(Debug, Clone, Copy)]
 pub enum FileKind {
@@ -10,26 +23,28 @@ pub enum FileKind {
   Input,
 }
 
-// impl AsRef<str> for FileKind {
-//   fn as_ref(&self) -> &str {
-//     match self {
-//       FileKind::Sample => "sample.txt",
-//       FileKind::Input => "input.txt",
-//     }
-//   }
-// }
+impl AsRef<str> for FileKind {
+  fn as_ref(&self) -> &str {
+    match self {
+      FileKind::Sample => "sample.txt",
+      FileKind::Input => "input.txt",
+    }
+  }
+}
 
-pub fn open(kind: FileKind) -> io::Result<BufReader<File>> {
-  Ok(BufReader::new(File::open(&*match kind {
-    FileKind::Sample => Cow::Borrowed("sample.txt"),
-    FileKind::Input => Cow::Owned(format!(
-      "crates/{}/input.txt",
-      std::env::current_exe()?
-        .file_name()
-        .ok_or_else(|| io::Error::from(io::ErrorKind::NotFound))?
-        .to_string_lossy(),
-    )),
-  })?))
+pub struct FileMetadata {
+  pub kind: FileKind,
+  pub root: &'static str,
+}
+
+impl FileMetadata {
+  pub fn open(&self) -> io::Result<BufReader<File>> {
+    Ok(BufReader::new(File::open(format!(
+      "{}/{}",
+      self.root,
+      self.kind.as_ref()
+    ))?))
+  }
 }
 
 pub struct Records<R> {
