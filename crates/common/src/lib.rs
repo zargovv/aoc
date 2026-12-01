@@ -1,6 +1,7 @@
 use std::{
   fs::File,
   io::{self, BufRead, BufReader},
+  path::Path,
 };
 
 #[macro_export]
@@ -12,7 +13,7 @@ macro_rules! input_file {
       } else {
         $crate::InputFileKind::Full
       },
-      root: env!("CARGO_MANIFEST_DIR"),
+      root: ::std::path::Path::new(env!("CARGO_MANIFEST_DIR")),
     }
   };
 }
@@ -34,16 +35,14 @@ impl InputFileKind {
 
 pub struct InputFile {
   pub kind: InputFileKind,
-  pub root: &'static str,
+  pub root: &'static Path,
 }
 
 impl InputFile {
   pub fn open(&self) -> io::Result<BufReader<File>> {
-    Ok(BufReader::new(File::open(format!(
-      "{}/{}",
-      self.root,
-      self.kind.filename()
-    ))?))
+    Ok(BufReader::new(File::open(
+      self.root.join(self.kind.filename()),
+    )?))
   }
 }
 
