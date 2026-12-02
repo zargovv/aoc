@@ -22,12 +22,9 @@ fn preprocess_input() -> std::io::Result<Vec<u8>> {
 }
 
 fn part_one(input: &[u8]) -> usize {
-  let mut pos = 0;
-  for c in input {
-    let idx = color_idx(*c);
-    pos += ((idx + 5 - (pos % 6)) % 6) + 1;
-  }
-  pos
+  input
+    .iter()
+    .fold(0, |acc, c| acc + ((color_idx(*c) + 5 - (acc % 6)) % 6) + 1)
 }
 
 fn part_two(input: &[u8]) -> usize {
