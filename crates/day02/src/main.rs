@@ -1,8 +1,8 @@
-use std::{cmp::Reverse, io::Read as _};
+use std::io::Read as _;
 
 use common::input_file;
 
-fn color_idx(color: u8) -> usize {
+fn palette(color: u8) -> usize {
   match color {
     b'r' => 0,
     b'o' => 1,
@@ -21,16 +21,30 @@ fn preprocess_input() -> std::io::Result<Vec<u8>> {
   Ok(buf)
 }
 
+const PALETTE: usize = 6;
+
+fn steps(from: usize, to: usize) -> usize {
+  ((to + (PALETTE - 1) - from) % PALETTE) + 1
+}
+
 fn part_one(input: &[u8]) -> usize {
   input
     .iter()
-    .fold(0, |acc, c| acc + ((color_idx(*c) + 5 - (acc % 6)) % 6) + 1)
+    .fold(0, |acc, c| acc + steps(acc % 6, palette(*c)))
 }
 
 fn part_two(input: &[u8]) -> usize {
-  let mut input = input.to_owned();
-  input.sort_unstable_by_key(|b| Reverse(((color_idx(*b) + 5) % 6) + 1));
-  part_one(&input)
+  let palette = input.iter().fold([0usize; PALETTE], |mut acc, c| {
+    acc[palette(*c)] += 1;
+    acc
+  });
+
+  (1..=PALETTE)
+    .rev()
+    .fold(0, |acc, c| match palette[c % PALETTE] {
+      0 => acc,
+      n => acc + steps(acc % PALETTE, c % PALETTE) + PALETTE * (n - 1),
+    })
 }
 
 fn main() -> std::io::Result<()> {
