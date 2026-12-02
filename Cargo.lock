@@ -13,9 +13,16 @@ name = "common"
 version = "0.0.0"
 
 [[package]]
-name = "day1"
+name = "day01"
 version = "0.0.0"
 dependencies = [
  "anyhow",
+ "common",
+]
+
+[[package]]
+name = "day02"
+version = "0.0.0"
+dependencies = [
  "common",
 ]
