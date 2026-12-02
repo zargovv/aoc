@@ -2,7 +2,7 @@ use std::{cmp::Reverse, collections::BinaryHeap};
 
 use common::{BufReadRecordsExt as _, input_file};
 
-fn solve<T: Ord>(map: impl Fn(u16) -> T) -> anyhow::Result<u32> {
+fn preprocess_input() -> anyhow::Result<[u16; 1000]> {
   let input = input_file!()
     .open()?
     .records(b'\n')
@@ -12,7 +12,10 @@ fn solve<T: Ord>(map: impl Fn(u16) -> T) -> anyhow::Result<u32> {
     let id = id?;
     crates[id] += 1;
   }
+  Ok(crates)
+}
 
+fn solve<T: Ord>(crates: &[u16; 1000], map: impl Fn(u16) -> T) -> u32 {
   let mut heap = BinaryHeap::new();
   for (i, c) in crates.iter().enumerate() {
     if *c != 0 {
@@ -25,20 +28,21 @@ fn solve<T: Ord>(map: impl Fn(u16) -> T) -> anyhow::Result<u32> {
     product *= heap.pop().map_or(0, |c| c.1);
   }
 
-  Ok(product)
+  product
 }
 
-fn part_one() -> anyhow::Result<u32> {
-  solve(|n| n)
+fn part_one(crates: &[u16; 1000]) -> u32 {
+  solve(crates, |n| n)
 }
 
-fn part_two() -> anyhow::Result<u32> {
-  solve(Reverse)
+fn part_two(crates: &[u16; 1000]) -> u32 {
+  solve(crates, Reverse)
 }
 
 fn main() -> anyhow::Result<()> {
-  println!("Part One: {}", part_one()?);
-  println!("Part Two: {}", part_two()?);
+  let crates = preprocess_input()?;
+  println!("Part One: {}", part_one(&crates));
+  println!("Part Two: {}", part_two(&crates));
   Ok(())
 }
 
@@ -48,13 +52,13 @@ mod tests {
 
   #[test]
   fn part_one_sample() -> anyhow::Result<()> {
-    assert_eq!(part_one()?, 186276);
+    assert_eq!(part_one(&preprocess_input()?), 186276);
     Ok(())
   }
 
   #[test]
   fn part_two_sample() -> anyhow::Result<()> {
-    assert_eq!(part_two()?, 193050);
+    assert_eq!(part_two(&preprocess_input()?), 193050);
     Ok(())
   }
 }
