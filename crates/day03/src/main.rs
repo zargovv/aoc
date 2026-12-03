@@ -1,9 +1,9 @@
 use core::ops::{Add, Sub};
-use std::{collections::BTreeSet, io::Read};
+use std::{collections::HashSet, io::Read};
 
 use common::input_file;
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 struct IVec2 {
   x: isize,
   y: isize,
@@ -14,32 +14,23 @@ impl IVec2 {
     Self { x, y }
   }
 
-  /// The vector rotated by 90deg.
+  /// Clockwise rotation by 90deg: `(x, y)` -> `(-y, x)`.
   const fn perp(self) -> Self {
-    Self {
-      x: -self.y,
-      y: self.x,
-    }
+    Self::new(-self.y, self.x)
   }
 }
 
 impl Add for IVec2 {
   type Output = Self;
   fn add(self, rhs: Self) -> Self {
-    Self {
-      x: self.x + rhs.x,
-      y: self.y + rhs.y,
-    }
+    Self::new(self.x + rhs.x, self.y + rhs.y)
   }
 }
 
 impl Sub for IVec2 {
   type Output = Self;
   fn sub(self, rhs: Self) -> Self {
-    Self {
-      x: self.x - rhs.x,
-      y: self.y - rhs.y,
-    }
+    Self::new(self.x - rhs.x, self.y - rhs.y)
   }
 }
 
@@ -53,48 +44,53 @@ fn trees(input: &[u8]) -> impl Iterator<Item = IVec2> {
         .iter()
         .copied()
         .enumerate()
-        .filter_map(move |(col, b)| {
-          (b == b'#').then_some(IVec2::new(col.cast_signed(), row.cast_signed()))
-        })
+        .filter(|(_, b)| *b == b'#')
+        .map(move |(col, _)| IVec2::new(col.cast_signed(), row.cast_signed()))
     })
 }
 
 #[derive(Debug, Clone, Copy)]
-struct DoubleAnchorSquare<'a> {
-  trees: &'a BTreeSet<IVec2>,
+struct SquareSide<'a> {
+  trees: &'a HashSet<IVec2>,
   p0: IVec2,
   p1: IVec2,
 }
 
-impl<'a> DoubleAnchorSquare<'a> {
-  fn double_point_combinations(trees: &'a BTreeSet<IVec2>) -> impl Iterator<Item = Self> + 'a {
+impl<'a> SquareSide<'a> {
+  fn combinations(trees: &'a HashSet<IVec2>) -> impl Iterator<Item = Self> + 'a {
     trees.iter().copied().flat_map(move |p0| {
       trees
-        .range(IVec2::new(p0.x + 1, 0)..)
+        .iter()
+        .filter(move |p| p.x > p0.x)
         .copied()
-        .map(move |p1| DoubleAnchorSquare { trees, p0, p1 })
+        .map(move |p1| SquareSide { trees, p0, p1 })
     })
   }
 
   fn exists(&self) -> bool {
     let edge = self.p1 - self.p0;
-    edge.x > 0
-      && edge.y >= 0
+
+    // Each of square's side point at 90deg turn from the one before it: `d`, `d.perp()`, `-d` and
+    // `-d.perp()`. Each half-open quadrant contains one of the points, with only one lying in
+    // `x > 0`, `y >= 0`. Each square has one canonical side - no dedup or division by 4 needed.
+    let canonical = edge.x > 0 && edge.y >= 0;
+
+    canonical
       && self.trees.contains(&(self.p1 + edge.perp()))
       && self.trees.contains(&(self.p0 + edge.perp()))
   }
 }
 
-fn part_one(trees: &BTreeSet<IVec2>) -> usize {
-  DoubleAnchorSquare::double_point_combinations(trees)
+fn part_one(trees: &HashSet<IVec2>) -> usize {
+  SquareSide::combinations(trees)
     .filter(|d| d.p0.y == d.p1.y)
-    .filter(DoubleAnchorSquare::exists)
+    .filter(SquareSide::exists)
     .count()
 }
 
-fn part_two(trees: &BTreeSet<IVec2>) -> usize {
-  DoubleAnchorSquare::double_point_combinations(trees)
-    .filter(DoubleAnchorSquare::exists)
+fn part_two(trees: &HashSet<IVec2>) -> usize {
+  SquareSide::combinations(trees)
+    .filter(SquareSide::exists)
     .count()
 }
 
@@ -102,7 +98,7 @@ fn main() -> std::io::Result<()> {
   let mut buf = Vec::new();
   input_file!().open()?.read_to_end(&mut buf)?;
 
-  let trees = trees(&buf).collect::<BTreeSet<_>>();
+  let trees = trees(&buf).collect::<HashSet<_>>();
 
   println!("Part One: {}", part_one(&trees));
   println!("Part Two: {}", part_two(&trees));
@@ -138,7 +134,7 @@ mod tests {
       (SAMPLES_SQUARES_30, 30),
     ] {
       for s in split_samples(set) {
-        let trees = trees(s).collect::<BTreeSet<_>>();
+        let trees = trees(s).collect::<HashSet<_>>();
         assert_eq!(part_one(&trees), *square_count);
       }
     }
@@ -153,7 +149,7 @@ mod tests {
       (SAMPLES_ROTATED_SQUARES_196, 196),
     ] {
       for s in split_samples(set) {
-        let trees = trees(s).collect::<BTreeSet<_>>();
+        let trees = trees(s).collect::<HashSet<_>>();
         assert_eq!(part_two(&trees), *square_count);
       }
     }

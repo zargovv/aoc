@@ -44,6 +44,11 @@ impl InputFile {
       self.root.join(self.kind.filename()),
     )?))
   }
+
+  pub fn read(&self) -> io::Result<Vec<u8>> {
+    let path = self.root.join(self.kind.filename());
+    std::fs::read(&path).map_err(|e| io::Error::new(e.kind(), format!("{}: {e}", path.display())))
+  }
 }
 
 pub struct Records<R> {
