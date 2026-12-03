@@ -4,32 +4,16 @@ use std::{collections::BTreeSet, io::Read};
 use common::input_file;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
-struct Vec2 {
-  x: usize,
-  y: usize,
-}
-
-impl Vec2 {
-  const ZERO: Self = Self::new(0, 0);
-  const fn new(x: usize, y: usize) -> Self {
-    Self { x, y }
-  }
-}
-
-impl TryFrom<IVec2> for Vec2 {
-  type Error = std::num::TryFromIntError;
-  fn try_from(v: IVec2) -> Result<Self, Self::Error> {
-    Ok(Vec2::new(v.x.try_into()?, v.y.try_into()?))
-  }
-}
-
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
 struct IVec2 {
   x: isize,
   y: isize,
 }
 
 impl IVec2 {
+  const fn new(x: isize, y: isize) -> Self {
+    Self { x, y }
+  }
+
   /// The vector rotated by 90deg.
   const fn perp(self) -> Self {
     Self {
@@ -59,77 +43,56 @@ impl Sub for IVec2 {
   }
 }
 
-impl From<Vec2> for IVec2 {
-  fn from(v: Vec2) -> Self {
-    Self {
-      x: v.x.cast_signed(),
-      y: v.y.cast_signed(),
-    }
-  }
-}
-
-/// Collects trees into a set of positions.
-fn collect_trees(input: &[u8]) -> BTreeSet<Vec2> {
-  let mut pos = Vec2::ZERO;
-  let mut set = BTreeSet::new();
-
-  for b in input {
-    match b {
-      b'\r' => {}
-      b'\n' => {
-        pos.x = 0;
-        pos.y += 1;
-      }
-      b @ (b'.' | b'#') => {
-        if *b == b'#' {
-          set.insert(pos);
-        }
-        pos.x += 1;
-      }
-      _ => unreachable!(),
-    }
-  }
-  set
+/// Iterates through tree positions.
+fn trees(input: &[u8]) -> impl Iterator<Item = IVec2> {
+  input
+    .split(|b| *b == b'\n')
+    .enumerate()
+    .flat_map(|(row, line)| {
+      line
+        .iter()
+        .copied()
+        .enumerate()
+        .filter_map(move |(col, b)| {
+          (b == b'#').then_some(IVec2::new(col.cast_signed(), row.cast_signed()))
+        })
+    })
 }
 
 #[derive(Debug, Clone, Copy)]
 struct DoubleAnchorSquare<'a> {
-  trees: &'a BTreeSet<Vec2>,
-  p0: Vec2,
-  p1: Vec2,
+  trees: &'a BTreeSet<IVec2>,
+  p0: IVec2,
+  p1: IVec2,
 }
 
 impl<'a> DoubleAnchorSquare<'a> {
-  fn double_point_combinations(trees: &'a BTreeSet<Vec2>) -> Box<dyn Iterator<Item = Self> + 'a> {
-    Box::new(trees.iter().copied().flat_map(move |p0| {
+  fn double_point_combinations(trees: &'a BTreeSet<IVec2>) -> impl Iterator<Item = Self> + 'a {
+    trees.iter().copied().flat_map(move |p0| {
       trees
-        .iter()
-        .filter(move |p1| p1.x > p0.x)
+        .range(IVec2::new(p0.x + 1, 0)..)
         .copied()
         .map(move |p1| DoubleAnchorSquare { trees, p0, p1 })
-    }))
+    })
   }
 
   fn exists(&self) -> bool {
-    let a = IVec2::from(self.p0);
-    let b = IVec2::from(self.p1);
-    let edge = b - a;
-
+    let edge = self.p1 - self.p0;
     edge.x > 0
       && edge.y >= 0
-      && Vec2::try_from(b + edge.perp()).is_ok_and(|p| self.trees.contains(&p))
-      && Vec2::try_from(a + edge.perp()).is_ok_and(|p| self.trees.contains(&p))
+      && self.trees.contains(&(self.p1 + edge.perp()))
+      && self.trees.contains(&(self.p0 + edge.perp()))
   }
 }
 
-fn part_one(trees: &BTreeSet<Vec2>) -> usize {
+fn part_one(trees: &BTreeSet<IVec2>) -> usize {
   DoubleAnchorSquare::double_point_combinations(trees)
     .filter(|d| d.p0.y == d.p1.y)
     .filter(DoubleAnchorSquare::exists)
     .count()
 }
 
-fn part_two(trees: &BTreeSet<Vec2>) -> usize {
+fn part_two(trees: &BTreeSet<IVec2>) -> usize {
   DoubleAnchorSquare::double_point_combinations(trees)
     .filter(DoubleAnchorSquare::exists)
     .count()
@@ -139,7 +102,7 @@ fn main() -> std::io::Result<()> {
   let mut buf = Vec::new();
   input_file!().open()?.read_to_end(&mut buf)?;
 
-  let trees = collect_trees(&buf);
+  let trees = trees(&buf).collect::<BTreeSet<_>>();
 
   println!("Part One: {}", part_one(&trees));
   println!("Part Two: {}", part_two(&trees));
@@ -162,8 +125,8 @@ mod tests {
   const SAMPLES_ROTATED_SQUARES_6: &str = include_str!("../samples/rotated_squares/6.txt");
   const SAMPLES_ROTATED_SQUARES_196: &str = include_str!("../samples/rotated_squares/196.txt");
 
-  fn split_samples(input: &str) -> str::Split<'_, &str> {
-    input.split("\n\n")
+  fn split_samples(input: &str) -> impl Iterator<Item = &[u8]> {
+    input.split("\n\n").map(str::as_bytes)
   }
 
   #[test]
@@ -175,7 +138,7 @@ mod tests {
       (SAMPLES_SQUARES_30, 30),
     ] {
       for s in split_samples(set) {
-        let trees = collect_trees(s.as_bytes());
+        let trees = trees(s).collect::<BTreeSet<_>>();
         assert_eq!(part_one(&trees), *square_count);
       }
     }
@@ -190,8 +153,7 @@ mod tests {
       (SAMPLES_ROTATED_SQUARES_196, 196),
     ] {
       for s in split_samples(set) {
-        let trees = collect_trees(s.as_bytes());
-        println!("{s}\n");
+        let trees = trees(s).collect::<BTreeSet<_>>();
         assert_eq!(part_two(&trees), *square_count);
       }
     }
