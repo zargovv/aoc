@@ -1,5 +1,5 @@
 use core::ops::{Add, Sub};
-use std::{collections::HashSet, io::Read};
+use std::collections::HashSet;
 
 use common::input_file;
 
@@ -61,23 +61,16 @@ impl<'a> SquareSide<'a> {
     trees.iter().copied().flat_map(move |p0| {
       trees
         .iter()
-        .filter(move |p| p.x > p0.x)
+        // Filter only caninical sides.
+        .filter(move |p| p.x > p0.x && p.y >= p0.y)
         .copied()
         .map(move |p1| SquareSide { trees, p0, p1 })
     })
   }
 
   fn exists(&self) -> bool {
-    let edge = self.p1 - self.p0;
-
-    // Each of square's side point at 90deg turn from the one before it: `d`, `d.perp()`, `-d` and
-    // `-d.perp()`. Each half-open quadrant contains one of the points, with only one lying in
-    // `x > 0`, `y >= 0`. Each square has one canonical side - no dedup or division by 4 needed.
-    let canonical = edge.x > 0 && edge.y >= 0;
-
-    canonical
-      && self.trees.contains(&(self.p1 + edge.perp()))
-      && self.trees.contains(&(self.p0 + edge.perp()))
+    let edge = (self.p1 - self.p0).perp();
+    self.trees.contains(&(self.p1 + edge)) && self.trees.contains(&(self.p0 + edge))
   }
 }
 
@@ -95,10 +88,7 @@ fn part_two(trees: &HashSet<IVec2>) -> usize {
 }
 
 fn main() -> std::io::Result<()> {
-  let mut buf = Vec::new();
-  input_file!().open()?.read_to_end(&mut buf)?;
-
-  let trees = trees(&buf).collect::<HashSet<_>>();
+  let trees = trees(&input_file!().read()?).collect::<HashSet<_>>();
 
   println!("Part One: {}", part_one(&trees));
   println!("Part Two: {}", part_two(&trees));
@@ -121,37 +111,48 @@ mod tests {
   const SAMPLES_ROTATED_SQUARES_6: &str = include_str!("../samples/rotated_squares/6.txt");
   const SAMPLES_ROTATED_SQUARES_196: &str = include_str!("../samples/rotated_squares/196.txt");
 
-  fn split_samples(input: &str) -> impl Iterator<Item = &[u8]> {
-    input.split("\n\n").map(str::as_bytes)
+  struct TestCase {
+    set: &'static str,
+    expected: usize,
+  }
+
+  impl TestCase {
+    const fn new(set: &'static str, expected: usize) -> Self {
+      Self { set, expected }
+    }
+  }
+
+  fn test(cases: impl IntoIterator<Item = TestCase>, f: impl Fn(&HashSet<IVec2>) -> usize) {
+    for case in cases {
+      for input in case.set.split("\n\n").map(str::as_bytes) {
+        assert_eq!(f(&trees(input).collect::<HashSet<_>>()), case.expected);
+      }
+    }
   }
 
   #[test]
   fn square_samples() {
-    for (set, square_count) in &[
-      (SAMPLES_SQUARES_1, 1),
-      (SAMPLES_SQUARES_2, 2),
-      (SAMPLES_SQUARES_5, 5),
-      (SAMPLES_SQUARES_30, 30),
-    ] {
-      for s in split_samples(set) {
-        let trees = trees(s).collect::<HashSet<_>>();
-        assert_eq!(part_one(&trees), *square_count);
-      }
-    }
+    test(
+      [
+        TestCase::new(SAMPLES_SQUARES_1, 1),
+        TestCase::new(SAMPLES_SQUARES_2, 2),
+        TestCase::new(SAMPLES_SQUARES_5, 5),
+        TestCase::new(SAMPLES_SQUARES_30, 30),
+      ],
+      part_one,
+    );
   }
 
   #[test]
   fn rotated_square_samples() {
-    for (set, square_count) in &[
-      (SAMPLES_ROTATED_SQUARES_1, 1),
-      (SAMPLES_ROTATED_SQUARES_5, 5),
-      (SAMPLES_ROTATED_SQUARES_6, 6),
-      (SAMPLES_ROTATED_SQUARES_196, 196),
-    ] {
-      for s in split_samples(set) {
-        let trees = trees(s).collect::<HashSet<_>>();
-        assert_eq!(part_two(&trees), *square_count);
-      }
-    }
+    test(
+      [
+        TestCase::new(SAMPLES_ROTATED_SQUARES_1, 1),
+        TestCase::new(SAMPLES_ROTATED_SQUARES_5, 5),
+        TestCase::new(SAMPLES_ROTATED_SQUARES_6, 6),
+        TestCase::new(SAMPLES_ROTATED_SQUARES_196, 196),
+      ],
+      part_two,
+    );
   }
 }

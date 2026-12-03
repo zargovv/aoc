@@ -1,5 +1,3 @@
-use std::io::Read as _;
-
 use common::input_file;
 
 fn palette(color: u8) -> usize {
@@ -15,8 +13,7 @@ fn palette(color: u8) -> usize {
 }
 
 fn preprocess_input() -> std::io::Result<Vec<u8>> {
-  let mut buf = Vec::new();
-  input_file!().open()?.read_to_end(&mut buf)?;
+  let mut buf = input_file!().read()?;
   buf.truncate(buf.trim_ascii_end().len());
   Ok(buf)
 }
